@@ -18,7 +18,7 @@
 
 ## 下载与使用（Windows）
 
-1. 到 Releases 下载 `听课记录智能体.exe`，放到任意文件夹（建议单独建一个文件夹）
+1. 到 [Releases](https://github.com/lily200309/lecture-notes-agent/releases/latest) 下载 `tingke-agent.exe`，放到任意文件夹（建议单独建一个文件夹）
 2. 双击运行，浏览器会自动打开设置页面
 3. 按提示填写：
    - **DeepSeek API Key**：到 [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) 注册并创建，复制粘贴。费用自理，本软件不收取任何费用
