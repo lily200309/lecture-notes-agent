@@ -52,6 +52,13 @@ pyinstaller --onefile --noconsole --name 听课记录智能体 \
 
 生成的 exe 在 `dist/` 目录。
 
+## 两种形态
+
+本项目提供两种使用方式：
+
+1. **exe 桌面应用**（dist/听课记录智能体.exe）：独立运行，自己调 AI 接口，需填 DeepSeek API Key。适合不懂技术的用户。
+2. **Skill 技能包**（skill/ 目录）：给 AI 助手（如 WorkBuddy）装的能力包，由 AI 助手负责识别图片，脚本只管生成 Word，无需 API Key。适合已经在用 AI 助手的用户。详见 skill/README.md。
+
 ## 文件说明
 
 - `config.json`：你的配置（API Key、保存路径），**请勿提交到 Git**
