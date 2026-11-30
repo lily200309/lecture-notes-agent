@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>听课记录智能体</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f4f6f9; color: #1f2933; line-height: 1.6; padding: 30px 20px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  header h1 { font-size: 24px; color: #16324f; }
+  .link { font-size: 13px; color: #2f6fb0; text-decoration: none; cursor: pointer; }
+  .card { background: #fff; border-radius: 12px; padding: 26px 28px; box-shadow: 0 2px 12px rgba(20,50,80,.07); margin-bottom: 18px; }
+  .info { font-size: 13px; color: #6b7785; margin-bottom: 16px; }
+  .info b { color: #33475b; }
+  .drop { border: 2px dashed #b9c6d4; border-radius: 10px; padding: 32px 20px; text-align: center; cursor: pointer; transition: .2s; background: #fafbfd; }
+  .drop:hover, .drop.drag { border-color: #2f6fb0; background: #f0f6fd; }
+  .drop .t { font-size: 16px; color: #33475b; }
+  .drop .s { font-size: 13px; color: #8a97a5; margin-top: 4px; }
+  input[type=file] { display: none; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  .thumb { position: relative; width: 108px; height: 132px; border: 1px solid #dde4ec; border-radius: 8px; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .thumb .del { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; background: rgba(0,0,0,.6); color: #fff; border-radius: 50%; cursor: pointer; font-size: 14px; line-height: 22px; text-align: center; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .row label { font-size: 14px; color: #33475b; }
+  .row input[type=number] { width: 90px; padding: 8px 10px; border: 1px solid #cbd5e0; border-radius: 6px; }
+  .btn { background: #2f6fb0; color: #fff; border: none; border-radius: 8px; padding: 12px 30px; font-size: 15px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #255b92; }
+  .btn:disabled { background: #9fb4c9; cursor: not-allowed; }
+  .status { margin-top: 14px; font-size: 14px; min-height: 22px; color: #55606e; }
+  .status.err { color: #c0392b; } .status.ok { color: #1e7a45; }
+  .result h2 { font-size: 18px; color: #16324f; margin-bottom: 12px; }
+  .fields .line { display: flex; padding: 7px 0; border-bottom: 1px solid #eef1f5; font-size: 14px; }
+  .fields .k { width: 90px; flex-shrink: 0; color: #7a8794; }
+  .fields .v { flex: 1; white-space: pre-wrap; color: #2c3b49; }
+  .path { margin-top: 14px; padding: 12px 14px; background: #f0f6fd; border-radius: 8px; font-size: 13px; color: #2f6fb0; word-break: break-all; }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid #c9d6e4; border-top-color: #2f6fb0; border-radius: 50%; animation: r .7s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>听课记录智能体</h1><a class="link" id="setupLink">设置</a></header>
+  <div class="card">
+    <div class="info" id="saveInfo">保存位置加载中…</div>
+    <div class="drop" id="drop">
+      <div class="t">点击选择图片，或将手写听课记录拖拽到这里</div>
+      <div class="s">支持 JPG / PNG，可一次选多张</div>
+    </div>
+    <input type="file" id="file" accept="image/*" multiple>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="row">
+      <label for="idx">听课序号：</label>
+      <input type="number" id="idx" min="1" placeholder="自动">
+      <span style="font-size:13px;color:#8a97a5">留空自动递增</span>
+    </div>
+    <div class="row"><button class="btn" id="go" disabled>开始生成 Word</button></div>
+    <div class="status" id="status"></div>
+  </div>
+  <div class="card result" id="result" style="display:none">
+    <h2>生成完成</h2>
+    <div class="fields" id="fields"></div>
+    <div class="path" id="pathbox"></div>
+  </div>
+</div>
+<script>
+const drop=document.getElementById('drop'),file=document.getElementById('file'),thumbs=document.getElementById('thumbs');
+const go=document.getElementById('go'),statusEl=document.getElementById('status'),idx=document.getElementById('idx');
+document.getElementById('setupLink').onclick=()=>location.href='/setup';
+let images=[];
+drop.onclick=()=>file.click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag');};
+drop.ondragleave=()=>drop.classList.remove('drag');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');add(e.dataTransfer.files);};
+file.onchange=()=>{add(file.files);file.value='';};
+function add(list){for(const f of list){if(!f.type.startsWith('image/'))continue;const r=new FileReader();r.onload=ev=>{images.push(ev.target.result);render();};r.readAsDataURL(f);}}
+function render(){
+  thumbs.innerHTML='';
+  images.forEach((src,i)=>{const d=document.createElement('div');d.className='thumb';d.innerHTML=`<img src="${src}"><div class="del" data-i="${i}">×</div>`;thumbs.appendChild(d);});
+  thumbs.querySelectorAll('.del').forEach(el=>el.onclick=()=>{images.splice(+el.dataset.i,1);render();});
+  go.disabled=images.length===0;
+}
+Promise.all([fetch('/api/config').then(r=>r.json()),fetch('/api/next').then(r=>r.json())]).then(([c,n])=>{
+  document.getElementById('saveInfo').innerHTML='文件将保存到：<b>'+(c.output_dir||'未设置')+'</b>　·　内置版式'+(c.template?'（自定义模板）':'');
+  idx.placeholder='自动（下次为 '+n.next_index+'）';
+}).catch(()=>{});
+go.onclick=async()=>{
+  go.disabled=true; statusEl.className='status';
+  statusEl.innerHTML='<span class="spin"></span>正在识别图片并撰写，请稍候（约 10-40 秒）…';
+  document.getElementById('result').style.display='none';
+  try{
+    const resp=await fetch('/api/process',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images,index:idx.value})});
+    const raw=await resp.text(); let data;
+    try{data=JSON.parse(raw);}catch(_){throw new Error('服务返回异常（HTTP '+resp.status+'）：'+raw.slice(0,200));}
+    if(!resp.ok) throw new Error(data.error||'处理失败');
+    statusEl.className='status ok'; statusEl.textContent='完成！已生成第 '+data.index+' 次听课记录。';
+    const labels={'学科':'学科','授课人':'授课人','听课班级':'听课班级','课题':'课题','听课时间':'听课时间','教学过程':'教学过程','评析':'评析','反思与总结':'反思与总结'};
+    const box=document.getElementById('fields');box.innerHTML='';
+    for(const k in labels){const line=document.createElement('div');line.className='line';line.innerHTML=`<div class="k">${labels[k]}</div><div class="v">${(data.fields[k]||'（留空）').replace(/</g,'&lt;')}</div>`;box.appendChild(line);}
+    document.getElementById('pathbox').textContent='📄 '+data.path;
+    document.getElementById('result').style.display='block';
+  }catch(e){statusEl.className='status err';statusEl.textContent='出错：'+e.message;}
+  finally{go.disabled=false;}
+};
+</script>
+</body>
+</html>

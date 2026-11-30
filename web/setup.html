@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>首次设置 - 听课记录智能体</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f4f6f9; color: #1f2933; padding: 40px 20px; line-height: 1.6; }
+  .wrap { max-width: 620px; margin: 0 auto; }
+  h1 { font-size: 24px; color: #16324f; text-align: center; margin-bottom: 6px; }
+  .sub { text-align: center; color: #6b7785; font-size: 14px; margin-bottom: 26px; }
+  .card { background: #fff; border-radius: 12px; padding: 28px 30px; box-shadow: 0 2px 12px rgba(20,50,80,.07); }
+  .field { margin-bottom: 20px; }
+  .field label { display: block; font-size: 14px; color: #33475b; margin-bottom: 7px; font-weight: 600; }
+  .field label span { color: #c0392b; }
+  .field input[type=text], .field input[type=password] { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e0; border-radius: 6px; font-size: 14px; }
+  .field .hint { font-size: 12px; color: #8a97a5; margin-top: 5px; }
+  .field .hint a { color: #2f6fb0; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row input { flex: 1; }
+  .btn { background: #2f6fb0; color: #fff; border: none; border-radius: 8px; padding: 11px 22px; font-size: 14px; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #255b92; }
+  .btn:disabled { background: #9fb4c9; cursor: not-allowed; }
+  .btn-mini { background: #eef3f8; color: #2f6fb0; padding: 10px 14px; }
+  .status { margin-top: 14px; font-size: 14px; min-height: 22px; }
+  .status.err { color: #c0392b; }
+  .status.ok { color: #1e7a45; }
+  .note { background: #fff8e9; border: 1px solid #f0d9a8; border-radius: 8px; padding: 12px 14px; font-size: 13px; color: #7a5a1e; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>听课记录智能体</h1>
+  <div class="sub">首次使用，请先完成设置</div>
+  <div class="card">
+    <div class="note">设置只需做一次，之后打开就直接用。API Key 只保存在你自己的电脑里，不会上传到任何地方。</div>
+    <div class="field">
+      <label>1. DeepSeek API Key <span>*</span></label>
+      <input type="password" id="key" placeholder="sk-...">
+      <div class="hint">到 <a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com</a> 注册并创建，复制粘贴到这里。这是你自己的密钥，费用自理。</div>
+    </div>
+    <div class="field">
+      <label>2. 文件保存位置 <span>*</span></label>
+      <div class="row">
+        <input type="text" id="outdir" placeholder="例如：D:\我的听课记录">
+        <button class="btn btn-mini" id="browse">浏览</button>
+      </div>
+      <div class="hint">生成的 Word 文档会存到这里。首次生成时会自动建立序号，从「听课记录_1.docx」开始。</div>
+    </div>
+    <div class="field">
+      <label>3. 自定义原表模板（可选）</label>
+      <div class="row">
+        <input type="text" id="tmplname" placeholder="未选择则使用内置标准版式" readonly>
+        <button class="btn btn-mini" id="tmplbtn">选择模板</button>
+      </div>
+      <div class="hint">如果你有自己的 .docx 听课记录表，可选它作为模板。程序会识别表头填入内容。不选就用内置版式。</div>
+      <input type="file" id="tmplfile" accept=".docx" style="display:none">
+    </div>
+    <button class="btn" id="save" style="width:100%">保存设置并开始使用</button>
+    <div class="status" id="status"></div>
+  </div>
+</div>
+<script>
+const key=document.getElementById('key'), outdir=document.getElementById('outdir'), statusEl=document.getElementById('status');
+document.getElementById('browse').onclick=()=>{ alert('请直接把文件夹完整路径粘贴到输入框，例如：D:\\我的听课记录'); outdir.focus(); };
+const tmplfile=document.getElementById('tmplfile');
+document.getElementById('tmplbtn').onclick=()=>tmplfile.click();
+tmplfile.onchange=()=>{
+  if(!tmplfile.files[0]) return;
+  document.getElementById('tmplname').value=tmplfile.files[0].name;
+  const r=new FileReader();
+  r.onload=ev=>fetch('/api/template',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:ev.target.result})});
+  r.readAsDataURL(tmplfile.files[0]);
+};
+fetch('/api/config').then(r=>r.json()).then(c=>{
+  if(c.output_dir) outdir.value=c.output_dir;
+  if(c.api_key_set) key.placeholder='已保存，留空则保持不变';
+});
+document.getElementById('save').onclick=async()=>{
+  statusEl.className='status'; statusEl.textContent='保存中…';
+  const payload={output_dir:outdir.value.trim()};
+  if(key.value.trim()) payload.api_key=key.value.trim();
+  const resp=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data=await resp.json();
+  if(!resp.ok||!data.ok){ statusEl.className='status err'; statusEl.textContent='保存失败：'+(data.error||'未知错误'); return; }
+  statusEl.className='status ok'; statusEl.textContent='设置成功，正在进入…';
+  setTimeout(()=>location.href='/app',600);
+};
+</script>
+</body>
+</html>

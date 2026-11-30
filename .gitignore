@@ -1,0 +1,10 @@
+config.json
+模板.docx
+*.docx
+!模板_示例.docx
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.听课记录序号.txt
