@@ -162,20 +162,21 @@ def build_document(data: dict, index: int, output_dir: Path) -> Path:
     # 第三至五行：教学过程 / 评析 / 反思与总结（整行合并）
     # 教学过程、评析：行首小标题加粗；反思与总结：正文首行缩进2字符
     big_rows = [
-        (2, "教学过程", data.get("教学过程", "") or "", Cm(7), False, True),
-        (3, "评析", data.get("评析", "") or "", Cm(3.5), False, True),
-        (4, "反思与总结", data.get("反思与总结", "") or "", Cm(3), True, False),
+        (2, "教学过程", data.get("教学过程", "") or "", False, True),
+        (3, "评析", data.get("评析", "") or "", False, True),
+        (4, "反思与总结", data.get("反思与总结", "") or "", True, False),
     ]
-    for row_idx, label, body, min_height, indent, subhead in big_rows:
+    for row_idx, label, body, indent, subhead in big_rows:
         row = table.rows[row_idx]
         cell = row.cells[0]
         for i in range(1, 6):
             cell = cell.merge(row.cells[i])
         lines = [line for line in body.split("\n")] or [""]
         _fill_cell(cell, label, more_lines=lines, bold_first=True,
-                   first_line_indent=indent, subheadings=subhead)
-        row.height = min_height
-        row.height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
+                   first_line_indent=indent, subheadings=subhead,
+                   align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+        # 行高随内容自适应，不设固定最小高度（避免文字下方出现大片空白）
+        row.height_rule = WD_ROW_HEIGHT_RULE.AUTO
 
     output_dir.mkdir(parents=True, exist_ok=True)
     out_path = output_dir / f"听课记录_{index}.docx"

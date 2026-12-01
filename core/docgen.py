@@ -116,20 +116,21 @@ def _build_builtin(data: dict, index: int) -> Document:
     _fill_cell(c_time, data.get("听课时间", "") or "", align=center)
 
     big_rows = [
-        (2, "教学过程", Cm(7), False, True),
-        (3, "评析", Cm(3.5), False, True),
-        (4, "反思与总结", Cm(3), True, False),
+        (2, "教学过程", False, True),
+        (3, "评析", False, True),
+        (4, "反思与总结", True, False),
     ]
-    for row_idx, label, min_height, indent, subhead in big_rows:
+    for row_idx, label, indent, subhead in big_rows:
         row = table.rows[row_idx]
         cell = row.cells[0]
         for i in range(1, 6):
             cell = cell.merge(row.cells[i])
         lines = (data.get(label, "") or "").split("\n") or [""]
         _fill_cell(cell, label, more_lines=lines, bold_first=True,
-                   first_line_indent=indent, subheadings=subhead)
-        row.height = min_height
-        row.height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
+                   first_line_indent=indent, subheadings=subhead,
+                   align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+        # 行高随内容自适应，不设固定最小高度（避免文字下方出现大片空白）
+        row.height_rule = WD_ROW_HEIGHT_RULE.AUTO
     return doc
 
 
@@ -187,7 +188,8 @@ def _build_from_template(template_path: str | Path, data: dict, index: int) -> D
                     indent = key == "反思与总结"
                     subhead = key in ("教学过程", "评析")
                     _fill_cell(cell, key, more_lines=lines, bold_first=True,
-                               first_line_indent=indent, subheadings=subhead)
+                               first_line_indent=indent, subheadings=subhead,
+                               align=WD_ALIGN_PARAGRAPH.JUSTIFY)
                     break
     return doc
 
