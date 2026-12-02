@@ -28,13 +28,58 @@ SYSTEM_PROMPT = """你是高中信息技术见习听课电子归档助手。使�
 
 
 def parse_json(text: str) -> dict:
-    text = text.strip()
+    """解析模型返回的 JSON，带多重容错（空值/代码块/包裹文字/未转义引号）。"""
+    text = (text or "").strip()
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
     start, end = text.find("{"), text.rfind("}")
     if start != -1 and end != -1:
         text = text[start:end + 1]
-    data = json.loads(text)
+    if not text:
+        raise RuntimeError("识别接口返回了空内容，请重试或换一张更清晰的图片。")
+
+    data = None
+    try:
+        data = json.loads(text)
+    except Exception:
+        pass
+
+    # 修复字符串内部未转义的引号
+    if data is None:
+        fixed, in_str, i = [], False, 0
+        while i < len(text):
+            ch = text[i]
+            if ch == '"':
+                if in_str and i + 1 < len(text) and text[i + 1] in ',:}]\n\r\t':
+                    in_str = False
+                    fixed.append(ch)
+                elif not in_str:
+                    in_str = True
+                    fixed.append(ch)
+                else:
+                    fixed.append('\\"')
+            elif ch == '\\' and in_str and i + 1 < len(text) and text[i + 1] in '"\\/bfnrt':
+                fixed.append(ch)
+                fixed.append(text[i + 1])
+                i += 1
+            else:
+                fixed.append(ch)
+            i += 1
+        try:
+            data = json.loads("".join(fixed))
+        except Exception:
+            pass
+
+    # 逐字段正则提取
+    if data is None:
+        data = {}
+        for field in FIELDS:
+            m = re.search(r'"' + re.escape(field) + r'"\s*:\s*"(.*?)"\s*(?:,|})', text, re.S)
+            if m:
+                data[field] = m.group(1).replace('\\n', '\n').replace('\\"', '"')
+
+    if not data or not any(str(data.get(f, "")).strip() for f in FIELDS):
+        raise RuntimeError("未能从识别结果中提取到有效内容，请重试或换一张更清晰的图片。")
     return {f: ("" if data.get(f) is None else str(data.get(f, ""))) for f in FIELDS}
 
 
@@ -52,7 +97,7 @@ def recognize(images_dataurl: list) -> dict:
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_content},
         ],
-        "max_tokens": 4000,
+        "max_tokens": 8000,
     }
     req = urllib.request.Request(
         cfg.get("api_base", "https://api.deepseek.com").rstrip("/") + "/chat/completions",
@@ -61,5 +106,9 @@ def recognize(images_dataurl: list) -> dict:
     )
     with urllib.request.urlopen(req, timeout=180) as resp:
         result = json.loads(resp.read().decode("utf-8"))
-    content = result["choices"][0]["message"].get("content", "")
+    msg = result["choices"][0]["message"]
+    content = msg.get("content")
+    # 部分接口在内容过长/异常时返回 content=null，用 reasoning_content 兜底
+    if not content:
+        content = msg.get("reasoning_content") or ""
     return parse_json(content)
